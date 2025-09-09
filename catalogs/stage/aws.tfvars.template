@@ -1,0 +1,9 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: catalogs/stage/aws.tfvars.template
+# Version: 1.0
+# Date: 2025-08-18
+# ============================================================
+name = "mcp-aws-stage"
+region = "us-east-1"

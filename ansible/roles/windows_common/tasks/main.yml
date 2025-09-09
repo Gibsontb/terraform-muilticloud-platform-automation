@@ -1,0 +1,12 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: ansible/roles/windows_common/tasks/main.yml
+# Version: 9.0
+# Date: 2025-08-30
+# ============================================================
+---
+- name: Ensure PowerShell 5+ features present
+  ansible.windows.win_feature:
+    name: Net-Framework-45-Features
+    state: present

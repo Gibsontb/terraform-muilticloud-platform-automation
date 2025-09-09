@@ -1,0 +1,13 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: charts/app/Chart.yaml
+# Version: 1.8
+# Date: 2025-08-14
+# ============================================================
+apiVersion: v2
+name: app
+description: Baseline application chart
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

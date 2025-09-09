@@ -1,0 +1,47 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: bin/mcp
+# Version: 2.8
+# Date: 2025-08-20
+# ============================================================
+#!/usr/bin/env bash
+set -euo pipefail
+PROVIDERS=(aws azure gcp oci); ENVIRONMENTS=(dev stage prod)
+PROVIDER=""; ENV=""; STACK=""; USE_TG=0; BOOT=0; YES=0; NO_PREF=0; WIZ=0
+usage(){ cat <<USAGE
+Usage: bin/mcp [options]
+  --provider <aws|azure|gcp|oci>
+  --env <dev|stage|prod>
+  --stack <landing-zone|lns-liftshift-ec2|lns-liftshift-vm|lns-liftshift-instance>
+  --terragrunt  --bootstrap  --wizard  --yes  --no-preflight
+USAGE
+}
+while [[ $# -gt 0 ]]; do case "$1" in
+  --provider) PROVIDER="${2:-}"; shift 2;;
+  --env) ENV="${2:-}"; shift 2;;
+  --stack) STACK="${2:-}"; shift 2;;
+  --terragrunt) USE_TG=1; shift;;
+  --bootstrap) BOOT=1; shift;;
+  --wizard) WIZ=1; shift;;
+  --yes) YES=1; shift;;
+  --no-preflight) NO_PREF=1; shift;;
+  -h|--help) usage; exit 0;;
+  *) echo "Unknown option: $1"; usage; exit 2;;
+esac; done
+need(){ command -v "$1" >/dev/null 2>&1 || { echo "Missing: $1"; exit 1; }; }
+ck_aws(){ aws sts get-caller-identity >/dev/null 2>&1; }
+ck_az(){ az account show >/dev/null 2>&1; }
+ck_gcp(){ gcloud config get-value account --quiet >/dev/null 2>&1; }
+ck_oci(){ [[ -f "$HOME/.oci/config" ]] && oci iam region list >/dev/null 2>&1; }
+pre(){ [[ $NO_PREF -eq 1 ]] && return 0; need terraform; ok=0; case "$PROVIDER" in
+ aws) need aws; ck_aws && ok=1;; azure) need az; ck_az && ok=1;; gcp) need gcloud; ck_gcp && ok=1;; oci) need oci; ck_oci && ok=1;; esac
+ if [[ $ok -ne 1 ]]; then if [[ $YES -eq 1 ]]; then echo "[WARN] Pre-flight failed; continuing"; else read -p "Pre-flight failed. Continue? [y/N] " a; [[ "$a" =~ ^[Yy]$ ]] || exit 1; fi; fi; }
+select_from(){ echo "$1"; shift; select x in "$@"; do [[ -n "$x" ]] && echo "$x" && return; done; }
+ensure(){ [[ -z "$PROVIDER" ]] && PROVIDER=$(select_from "Select provider:" "${PROVIDERS[@]}"); pre; [[ -z "$ENV" ]] && ENV=$(select_from "Select environment:" "${ENVIRONMENTS[@]}"); [[ -z "$STACK" ]] && case "$PROVIDER" in aws) STACK=$(select_from "Choose stack:" landing-zone lns-liftshift-ec2 lns-liftshift-instance);; azure) STACK=$(select_from "Choose stack:" landing-zone lns-liftshift-vm lns-liftshift-instance);; gcp) STACK=$(select_from "Choose stack:" landing-zone lns-liftshift-vm lns-liftshift-instance);; oci) STACK=$(select_from "Choose stack:" landing-zone lns-liftshift-instance);; esac; }
+boot(){ [[ $BOOT -eq 0 ]] && return 0; case "$PROVIDER" in aws) make -C bootstrap/aws/state apply;; azure) make -C bootstrap/azure/state apply;; gcp) make -C bootstrap/gcp/state apply;; oci) make -C bootstrap/oci/state apply;; esac; }
+run_tg(){ [[ $USE_TG -eq 0 ]] && return 1; dir="terragrunt/live/$PROVIDER/$ENV/$STACK"; command -v terragrunt >/dev/null 2>&1 && [[ -d "$dir" ]] && (cd "$dir" && terragrunt init && terragrunt apply -auto-approve); }
+run_tf(){ dir="providers/$PROVIDER/$STACK"; make -C "$dir" plan; make -C "$dir" apply; }
+if [[ $WIZ -eq 1 ]]; then exec bin/wizard; fi
+main(){ if [[ -n "$PROVIDER$ENV$STACK" ]]; then pre; else [[ $YES -eq 1 ]] && { echo "Need --provider/--env/--stack with --yes"; exit 2; }; ensure; fi; boot; run_tg || run_tf; echo "Done."; }
+main "$@"

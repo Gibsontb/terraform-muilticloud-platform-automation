@@ -1,0 +1,31 @@
+# ============================================================
+# Author: TGibson
+# File: pipelines/github-actions/terraform-apply.yml
+# Repo: multicloud-terraform-platform
+# Version: 3.6
+# Date: 2025-09-01
+# ============================================================
+
+name: terraform-apply
+on:
+ workflow_dispatch:
+ inputs:
+ dir:
+ description: "Terraform working directory"
+ required: true
+ default: "providers/aws/landing-zone"
+jobs:
+ apply:
+ runs-on: ubuntu-latest
+ environment: prod
+ steps:
+ - uses: actions/checkout@v4
+ - uses: hashicorp/setup-terraform@v3
+ with:
+ terraform_version: 1.7.5
+ - name: Init
+ working-directory: ${{ github.event.inputs.dir }}
+ run: terraform init -input=false
+ - name: Apply
+ working-directory: ${{ github.event.inputs.dir }}
+ run: terraform apply -auto-approve -input=false

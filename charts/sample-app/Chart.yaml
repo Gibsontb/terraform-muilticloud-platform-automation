@@ -1,0 +1,10 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: charts/sample-app/Chart.yaml
+# Version: 3.0
+# Date: 2025-09-07
+# ============================================================
+apiVersion: v2
+name: sample-app
+version: 0.1.0

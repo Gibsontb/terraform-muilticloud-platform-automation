@@ -1,0 +1,37 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: ansible/pre_migrate.yml
+# Version: 8.6
+# Date: 2025-09-01
+# ============================================================
+---
+- name: Pre-migration checks and quiesce
+  hosts: all
+  gather_facts: yes
+  vars:
+    migrate_provider: "{{ provider | default('aws') }}"
+    allow_downtime: "{{ downtime | default(false) }}"
+  roles:
+    - role: linux_common
+      when: ansible_os_family != 'Windows'
+    - role: windows_common
+      when: ansible_os_family == 'Windows'
+  tasks:
+    - name: Print migration context
+      ansible.builtin.debug:
+        msg:
+          - "Provider: {{ migrate_provider }}"
+          - "Allow downtime: {{ allow_downtime }}"
+    - name: Optional stop services (Linux)
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: stopped
+      with_items: "{{ stop_services | default([]) }}"
+      when: ansible_os_family != 'Windows' and allow_downtime|bool
+    - name: Optional stop services (Windows)
+      ansible.windows.win_service:
+        name: "{{ item }}"
+        state: stopped
+      with_items: "{{ stop_services | default([]) }}"
+      when: ansible_os_family == 'Windows' and allow_downtime|bool

@@ -1,0 +1,32 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: ansible/post_migrate.yml
+# Version: 8.4
+# Date: 2025-09-02
+# ============================================================
+---
+- name: Post-migration reconfigure
+  hosts: all
+  gather_facts: yes
+  vars:
+    cloud_dns_servers: "{{ dns | default([]) }}"
+  tasks:
+    - name: Update /etc/resolv.conf (Linux) when DNS provided
+      ansible.builtin.template:
+        src: templates/resolv.conf.j2
+        dest: /etc/resolv.conf
+        owner: root
+        group: root
+        mode: '0644'
+      when: ansible_os_family != 'Windows' and cloud_dns_servers | length > 0
+
+    - name: Flush DNS (Windows)
+      ansible.windows.win_shell: ipconfig /flushdns
+      when: ansible_os_family == 'Windows'
+
+    - name: Ensure cloud-init is installed (Linux, to adapt to cloud metadata if present)
+      ansible.builtin.package:
+        name: cloud-init
+        state: present
+      when: ansible_os_family != 'Windows'

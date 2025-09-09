@@ -1,0 +1,9 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: catalogs/prod/oci.tfvars.template
+# Version: 9.0
+# Date: 2025-08-19
+# ============================================================
+name = "mcp-oci-prod"
+region = "us-east-1"

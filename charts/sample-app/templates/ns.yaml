@@ -1,0 +1,11 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: charts/sample-app/templates/ns.yaml
+# Version: 3.4
+# Date: 2025-09-05
+# ============================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sample

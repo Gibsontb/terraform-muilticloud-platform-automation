@@ -1,0 +1,14 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: bin/orchestrator
+# Version: 3.4
+# Date: 2025-08-17
+# ============================================================
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "serve" ]]; then
+  python3 orchestrator/server.py
+else
+  python3 orchestrator/cli.py "$@"
+fi

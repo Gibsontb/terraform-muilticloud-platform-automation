@@ -1,0 +1,34 @@
+# ============================================================
+# Author: TGibson
+# File: pipelines/github-actions/terraform-validate-plan.yml
+# Repo: multicloud-terraform-platform
+# Version: 3.8
+# Date: 2025-08-31
+# ============================================================
+
+name: terraform-validate-plan
+on:
+ pull_request:
+ paths:
+ - 'providers/**'
+ - 'modules/**'
+ - 'envs/**'
+jobs:
+ plan:
+ runs-on: ubuntu-latest
+ steps:
+ - uses: actions/checkout@v4
+ - uses: hashicorp/setup-terraform@v3
+ with:
+ terraform_version: 1.7.5
+ - name: Terraform FMT
+ run: terraform fmt -check -recursive
+ - name: Init (AWS landing zone)
+ working-directory: providers/aws/landing-zone
+ run: terraform init -input=false
+ - name: Validate
+ working-directory: providers/aws/landing-zone
+ run: terraform validate -no-color
+ - name: Plan
+ working-directory: providers/aws/landing-zone
+ run: terraform plan -input=false -no-color

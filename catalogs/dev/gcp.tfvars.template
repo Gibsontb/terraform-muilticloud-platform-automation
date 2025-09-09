@@ -1,0 +1,9 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: catalogs/dev/gcp.tfvars.template
+# Version: 8.0
+# Date: 2025-08-24
+# ============================================================
+name = "mcp-gcp-dev"
+region = "us-east-1"

@@ -1,0 +1,20 @@
+# ============================================================
+# Author: TGibson
+# File: tools/policy/.checkov.yml
+# Repo: multicloud-terraform-platform
+# Version: 2.0
+# Date: 2025-08-23
+# ============================================================
+
+framework: terraform
+quiet: true
+skip-paths:
+ - .terraform
+ - envs
+secrets:
+ enabled: true
+policies:
+ - CKV2_AWS_5 # Ensure S3 buckets have default encryption
+ - CKV_AWS_135 # Ensure VPC flow logs enabled (advisory)
+ - CKV_GCP_62 # Ensure GCS buckets have uniform bucket-level access
+ - CKV_AZURE_59 # Ensure Storage Accounts use the latest TLS

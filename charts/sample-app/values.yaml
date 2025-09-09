@@ -1,0 +1,14 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: charts/sample-app/values.yaml
+# Version: 3.8
+# Date: 2025-09-03
+# ============================================================
+replicaCount: 2
+image:
+  repository: nginx
+  tag: stable
+service:
+  type: LoadBalancer
+  port: 80

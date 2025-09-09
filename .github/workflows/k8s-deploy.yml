@@ -1,0 +1,90 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: .github/workflows/k8s-deploy.yml
+# Version: 1.6
+# Date: 2025-09-06
+# ============================================================
+name: k8s-deploy
+on:
+  workflow_dispatch:
+    inputs:
+      cloud:
+        description: "aws|azure|gcp|oci"
+        required: true
+      cluster:
+        description: "Cluster name (or OCID for OCI)"
+        required: true
+      region_or_rg:
+        description: "AWS/GCP region or Azure resource group"
+        required: true
+      namespace:
+        description: "Kubernetes namespace"
+        required: false
+        default: "default"
+      release:
+        description: "Helm release name"
+        required: true
+      chart_path:
+        description: "Path to Helm chart"
+        required: false
+        default: "charts/app"
+      image_repo:
+        description: "Container repo (used to set chart values.image.repository)"
+        required: false
+        default: ""
+      image_tag:
+        description: "Container tag (values.image.tag)"
+        required: false
+        default: "latest"
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+      - uses: azure/setup-helm@v4
+      - name: Cloud auth
+        run: echo "Authenticating..."
+      - name: Configure cloud login
+        run: |
+          case "${{ inputs.cloud }}" in
+            aws)
+              if [[ -n "${{ vars.AWS_ROLE_TO_ASSUME }}" ]]; then
+                echo "Using OIDC to assume AWS role"; exit 0
+              fi
+              ;;
+            azure)
+              if [[ -n "${{ vars.AZURE_CLIENT_ID }}" ]]; then echo "Using Azure OIDC"; fi
+              ;;
+            gcp)
+              if [[ -n "${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}" ]]; then echo "Using GCP OIDC"; fi
+              ;;
+            oci)
+              echo "Ensure runner has OCI credentials."
+              ;;
+          esac
+      - name: Fetch kubeconfig
+        run: |
+          case "${{ inputs.cloud }}" in
+            aws) aws eks update-kubeconfig --name "${{ inputs.cluster }}" --region "${{ inputs.region_or_rg }}" ;;
+            azure) az aks get-credentials --name "${{ inputs.cluster }}" --resource-group "${{ inputs.region_or_rg }}" --overwrite-existing ;;
+            gcp) gcloud container clusters get-credentials "${{ inputs.cluster }}" --region "${{ inputs.region_or_rg }}" ;;
+            oci) oci ce cluster create-kubeconfig --cluster-id "${{ inputs.cluster }}" --file "$HOME/.kube/config" --region "${{ env.OCI_REGION }}" --token-version 2.0.0 --kube-endpoint PUBLIC_ENDPOINT ;;
+          esac
+          kubectl get nodes
+      - name: Helm upgrade/install
+        run: |
+          ns="${{ inputs.namespace }}"
+          kubectl get ns "$ns" >/dev/null 2>&1 || kubectl create ns "$ns"
+          extra=""
+          if [[ -n "${{ inputs.image_repo }}" ]]; then
+            extra="$extra --set image.repository='${{ inputs.image_repo }}'"
+          fi
+          if [[ -n "${{ inputs.image_tag }}" ]]; then
+            extra="$extra --set image.tag='${{ inputs.image_tag }}'"
+          fi
+          helm upgrade --install "${{ inputs.release }}" "${{ inputs.chart_path }}" -n "$ns" $extra

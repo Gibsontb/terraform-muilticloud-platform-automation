@@ -1,0 +1,130 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: .github/workflows/terraform-pr.yml
+# Version: 2.4
+# Date: 2025-09-02
+# ============================================================
+
+name: terraform-pr
+on:
+  pull_request:
+    paths:
+      - 'providers/**'
+      - 'modules/**'
+      - 'terragrunt/**'
+      - '.github/scripts/**'
+      - 'tools/**'
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.changed.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: List changed Terraform roots
+        id: changed
+        run: .github/scripts/list-changed-roots.sh
+  plan:
+    needs: discover
+    if: ${{ needs.discover.outputs.matrix != '[]' && needs.discover.outputs.matrix != '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJson(needs.discover.outputs.matrix) }}
+    env:
+      TF_IN_AUTOMATION: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.7.5
+      - name: Determine cloud
+        id: cloud
+        run: |
+          c=$(.github/scripts/detect-cloud.sh "${{ matrix.dir }}")
+          echo "cloud=$c" >> "$GITHUB_OUTPUT"
+      # --- Cloud OIDC logins (optional; only perform if secrets exist) ---
+      - name: Configure AWS credentials (OIDC)
+        if: ${{ steps.cloud.outputs.cloud == 'aws' && vars.AWS_ROLE_TO_ASSUME != '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+      - name: Azure login (OIDC)
+        if: ${{ steps.cloud.outputs.cloud == 'azure' && vars.AZURE_CLIENT_ID != '' }}
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: GCP auth (OIDC)
+        if: ${{ steps.cloud.outputs.cloud == 'gcp' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      # OCI note: if you want to run 'plan' for OCI, provide secrets/vars or skip
+      # --- Static checks ---
+      - name: Terraform FMT
+        run: terraform -chdir="${{ matrix.dir }}" fmt -check -recursive
+      - name: Terraform Init
+        run: terraform -chdir="${{ matrix.dir }}" init -input=false
+      - name: Terraform Validate
+        run: terraform -chdir="${{ matrix.dir }}" validate -no-color
+      - name: TFLint
+        uses: terraform-linters/setup-tflint@v4
+      - name: Run tflint
+        run: |
+          tflint --init
+          tflint ${{ matrix.dir }}
+      - name: tfsec
+        uses: aquasecurity/tfsec-action@v1.0.3
+        with:
+          working_directory: ${{ matrix.dir }}
+          additional_args: --soft-fail --config-file tools/policy/.checkov.yml
+      - name: Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: ${{ matrix.dir }}
+          framework: terraform
+          quiet: true
+          soft_fail: true
+      # --- Plan ---
+      - name: Terraform Plan
+        id: plan
+        run: |
+          terraform -chdir="${{ matrix.dir }}" plan -input=false -no-color -out=tfplan || true
+          terraform -chdir="${{ matrix.dir }}" show -no-color tfplan > plan.txt || true
+      - name: Upload plan artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.dir }}-plan
+          path: plan.txt
+      - name: Comment PR with plan summary
+        if: ${{ github.event.pull_request.number }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('plan.txt','utf8').slice(0, 65000);
+            const body = `### Terraform plan for \`${{ matrix.dir }}\`\n\n\`\`\`\n${plan}\n\`\`\``;
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              body
+            });
+  nochanges:
+    needs: discover
+    if: ${{ needs.discover.outputs.matrix == '[]' || needs.discover.outputs.matrix == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "No Terraform roots changed."

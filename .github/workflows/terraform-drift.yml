@@ -1,0 +1,68 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: .github/workflows/terraform-drift.yml
+# Version: 2.2
+# Date: 2025-09-03
+# ============================================================
+
+name: terraform-drift
+on:
+  schedule:
+    - cron: "0 3 * * 1"  # Mondays 03:00 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+  id-token: write
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.7.5
+      - name: Enumerate Terraform roots
+        id: enum
+        run: |
+          roots=$(ls -d providers/*/* 2>/dev/null || true)
+          echo "roots<<EOF" >> $GITHUB_OUTPUT
+          echo "$roots" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+      - name: Check drift per root
+        id: drift
+        run: |
+          set +e
+          mkdir -p drift_reports
+          status=0
+          while read -r dir; do
+            [[ -z "$dir" ]] && continue
+            echo "== $dir =="
+            terraform -chdir="$dir" init -input=false -upgrade || true
+            terraform -chdir="$dir" plan -input=false -detailed-exitcode -no-color > "drift_reports/$(echo $dir | tr '/' '_').txt"
+            code=$?
+            if [[ $code -eq 2 ]]; then
+              echo "::warning title=Drift detected::$dir"
+              status=1
+            fi
+          done <<< "${{ steps.enum.outputs.roots }}"
+          echo "status=$status" >> $GITHUB_OUTPUT
+          exit 0
+      - name: Upload drift artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift_reports
+          path: drift_reports
+      - name: File issue if drift
+        if: ${{ steps.drift.outputs.status == '1' }}
+        uses: peter-evans/create-issue-from-file@v5
+        with:
+          title: "Terraform drift detected"
+          content-filepath: drift_reports/README.md
+          labels: drift, terraform
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

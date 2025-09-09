@@ -1,0 +1,20 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: bin/ansible-run
+# Version: 1.6
+# Date: 2025-08-26
+# ============================================================
+#!/usr/bin/env bash
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+cd "$ROOT/ansible"
+if command -v ansible-playbook >/dev/null 2>&1; then
+  ansible-playbook "$@"
+elif command -v wsl.exe >/dev/null 2>&1; then
+  wsl.exe -e bash -lc "cd $(wslpath -a -u "$ROOT/ansible") && ansible-playbook $*"
+else
+  echo "ansible-playbook not found. Install Ansible or use WSL."
+  exit 1
+fi

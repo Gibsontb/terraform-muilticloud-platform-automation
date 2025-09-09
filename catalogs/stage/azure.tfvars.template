@@ -1,0 +1,9 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: catalogs/stage/azure.tfvars.template
+# Version: 1.2
+# Date: 2025-08-17
+# ============================================================
+name = "mcp-azure-stage"
+region = "us-east-1"

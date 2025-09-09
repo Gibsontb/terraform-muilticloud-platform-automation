@@ -1,0 +1,15 @@
+{
+  "version": "0.10.0",
+  "modules": {
+    "standards/naming": "1.0.0",
+    "standards/tags": "1.0.0",
+    "network/aws-vpc": "1.1.0",
+    "network/azure-vnet": "1.1.0",
+    "network/gcp-vpc": "1.1.0",
+    "network/oci-vcn": "1.1.0",
+    "compute/aws-ec2": "1.1.0",
+    "compute/azure-vm": "1.1.0",
+    "compute/gcp-vm": "1.1.0",
+    "compute/oci-instance": "1.1.0"
+  }
+}

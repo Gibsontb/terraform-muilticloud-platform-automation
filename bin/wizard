@@ -1,0 +1,335 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: bin/wizard
+# Version: 4.0
+# Date: 2025-08-14
+# ============================================================
+#!/usr/bin/env bash
+set -euo pipefail
+echo "== Migration Wizard =="
+read -rp "Cloud (aws/azure/gcp/oci): " CLOUD
+read -rp "Env (dev/stage/prod): " ENV
+case "$CLOUD" in
+  aws) read -rp "Stack (landing-zone/lns-liftshift-ec2/lns-liftshift-instance/storage-object/storage-file/storage-block): " STACK ;;
+  azure) read -rp "Stack (landing-zone/lns-liftshift-vm/lns-liftshift-instance/storage-object/storage-file/storage-block/private-psc/replication-transfer/db-postgres/queue): " STACK ;;
+  gcp) read -rp "Stack (landing-zone/lns-liftshift-vm/lns-liftshift-instance/storage-object/storage-file/storage-block/private-psc/replication-transfer/db-postgres/queue): " STACK ;;
+  oci) read -rp "Stack (landing-zone/lns-liftshift-instance/storage-object/storage-file/storage-block): " STACK ;;
+  *) echo "Unknown cloud"; exit 2;;
+esac
+case "$CLOUD:$STACK" in
+  aws:landing-zone)
+    read -rp "name: " NAME; read -rp "region: " REGION; read -rp "cidr_block (10.0.0.0/16): " CIDR; read -rp "edge subnet (10.0.0.0/24): " EDGE; read -rp "app subnet (10.0.1.0/24): " APP
+    cat > "providers/aws/landing-zone/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+region = "$REGION"
+cidr_block = "${CIDR:-10.0.0.0/16}"
+subnet_edge = "${EDGE:-10.0.0.0/24}"
+subnet_app  = "${APP:-10.0.1.0/24}"
+EOF
+    ;;
+  aws:lns-liftshift-ec2|aws:lns-liftshift-instance)
+    read -rp "name: " NAME; read -rp "region: " REGION; read -rp "cidr_block (10.1.0.0/16): " CIDR; read -rp "instance_type (t3.large): " IT; read -rp "key_name: " KEY
+    cat > "providers/aws/lns-liftshift-ec2/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+region = "$REGION"
+cidr_block = "${CIDR:-10.1.0.0/16}"
+instance_type = "${IT:-t3.large}"
+ami_filter_name = "amzn2-ami-hvm-*-x86_64-gp2"
+key_name = "$KEY"
+EOF
+    ;;
+  azure:landing-zone)
+    read -rp "name: " NAME; read -rp "location: " LOC; read -rp "address_space (10.2.0.0/16): " AS; read -rp "edge subnet (10.2.0.0/24): " EDGE; read -rp "app subnet (10.2.1.0/24): " APP
+    cat > "providers/azure/landing-zone/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+location = "$LOC"
+address_space = "${AS:-10.2.0.0/16}"
+subnet_edge = "${EDGE:-10.2.0.0/24}"
+subnet_app  = "${APP:-10.2.1.0/24}"
+principal_object_id = "00000000-0000-0000-0000-000000000000"
+EOF
+    ;;
+  azure:lns-liftshift-vm|azure:lns-liftshift-instance)
+    read -rp "name: " NAME; read -rp "location: " LOC; read -rp "address_space (10.3.0.0/16): " AS; read -rp "edge subnet (10.3.0.0/24): " EDGE; read -rp "app subnet (10.3.1.0/24): " APP; read -rp "vm_size (Standard_D4s_v5): " VMS; read -rp "ssh public key: " KEY
+    cat > "providers/azure/lns-liftshift-vm/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+location = "$LOC"
+address_space = "${AS:-10.3.0.0/16}"
+subnet_edge = "${EDGE:-10.3.0.0/24}"
+subnet_app  = "${APP:-10.3.1.0/24}"
+vm_size = "${VMS:-Standard_D4s_v5}"
+admin_username = "ubuntu"
+ssh_public_key = "$KEY"
+EOF
+    ;;
+  gcp:landing-zone)
+    read -rp "name: " NAME; read -rp "project: " PROJ; read -rp "region (us-central1): " REGION; read -rp "edge subnet (10.4.0.0/24): " EDGE; read -rp "app subnet (10.4.1.0/24): " APP; read -rp "ops email: " EMAIL
+    cat > "providers/gcp/landing-zone/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+project = "$PROJ"
+region = "${REGION:-us-central1}"
+subnet_edge = "${EDGE:-10.4.0.0/24}"
+subnet_app  = "${APP:-10.4.1.0/24}"
+group_email = "${EMAIL:-ops@yourdomain.tld}"
+EOF
+    ;;
+  gcp:lns-liftshift-vm|gcp:lns-liftshift-instance)
+    read -rp "name: " NAME; read -rp "project: " PROJ; read -rp "region (us-central1): " REGION; read -rp "zone (us-central1-a): " ZONE; read -rp "edge subnet (10.5.0.0/24): " EDGE; read -rp "app subnet (10.5.1.0/24): " APP; read -rp "machine_type (e2-standard-4): " MT
+    cat > "providers/gcp/lns-liftshift-vm/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+project = "$PROJ"
+region = "${REGION:-us-central1}"
+zone = "${ZONE:-us-central1-a}"
+subnet_edge = "${EDGE:-10.5.0.0/24}"
+subnet_app  = "${APP:-10.5.1.0/24}"
+machine_type = "${MT:-e2-standard-4}"
+EOF
+    ;;
+  oci:landing-zone)
+    read -rp "name: " NAME; read -rp "region: " REGION; read -rp "cidr_block (10.6.0.0/16): " CIDR; read -rp "tenancy_ocid: " TEN; read -rp "user_ocid: " USER; read -rp "fingerprint: " FP; read -rp "private_key_path (~/.oci/oci_api_key.pem): " KEY; read -rp "compartment_ocid: " COMP
+    cat > "providers/oci/landing-zone/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+region = "$REGION"
+cidr_block = "${CIDR:-10.6.0.0/16}"
+tenancy_ocid = "$TEN"
+user_ocid = "$USER"
+fingerprint = "$FP"
+private_key_path = "${KEY:-~/.oci/oci_api_key.pem}"
+compartment_ocid = "$COMP"
+EOF
+    ;;
+  oci:lns-liftshift-instance)
+    read -rp "name: " NAME; read -rp "cidr_block (10.7.0.0/16): " CIDR; read -rp "compartment_ocid: " COMP; read -rp "tenancy_ocid: " TEN; read -rp "shape (VM.Standard3.Flex): " SH; read -rp "image_ocid: " IMG; read -rp "ssh_public_key: " KEY
+    cat > "providers/oci/lns-liftshift-instance/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+cidr_block = "${CIDR:-10.7.0.0/16}"
+compartment_ocid = "$COMP"
+tenancy_ocid = "$TEN"
+shape = "${SH:-VM.Standard3.Flex}"
+image_ocid = "$IMG"
+ssh_public_key = "$KEY"
+EOF
+    ;;
+  *) echo "Unsupported selection"; exit 2;;
+esac
+echo "[Wizard] Wrote terraform.auto.tfvars for $CLOUD/$STACK. You can now run: bin/mcp --provider $CLOUD --env $ENV --stack $STACK --terragrunt --yes"
+
+# ---- K8s cluster support ----
+if [[ "$STACK" == "k8s-cluster" ]]; then
+  case "$CLOUD" in
+    aws)
+      read -rp "name: " NAME; read -rp "region: " REGION; read -rp "k8s_version (1.29): " KVER; read -rp "vpc_id: " VPC; read -rp "subnet_ids (comma): " SUBS; read -rp "node_instance_type (t3.large): " IT; read -rp "node_desired (1): " ND
+      python3 - <<PY
+subs = [s.strip() for s in "${SUBS}".split(",") if s.strip()]
+open("providers/aws/k8s-cluster/terraform.auto.tfvars","w").write(f"""name = "{NAME}"
+region = "{REGION}"
+k8s_version = "{KVER or '1.29'}"
+vpc_id = "{VPC}"
+subnet_ids = {subs}
+node_instance_type = "{IT or 't3.large'}"
+node_desired = {int(ND or 1)}
+""")
+PY
+      ;;
+    azure)
+      read -rp "name: " NAME; read -rp "location: " LOC; read -rp "k8s_version (1.29.0): " KVER; read -rp "subnet_id: " SUBNET; read -rp "vm_size (Standard_D4s_v5): " VMS; read -rp "node_count (2): " NC
+      cat > "providers/azure/k8s-cluster/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+location = "$LOC"
+k8s_version = "${KVER:-1.29.0}"
+subnet_id = "$SUBNET"
+vm_size = "${VMS:-Standard_D4s_v5}"
+node_count = ${NC:-2}
+EOF
+      ;;
+    gcp)
+      read -rp "name: " NAME; read -rp "project: " PROJ; read -rp "region: " REGION; read -rp "network: " NET; read -rp "subnetwork: " SUBNET; read -rp "node_count (2): " NC; read -rp "machine_type (e2-standard-4): " MT
+      cat > "providers/gcp/k8s-cluster/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+project = "$PROJ"
+region = "$REGION"
+network = "$NET"
+subnetwork = "$SUBNET"
+node_count = ${NC:-2}
+machine_type = "${MT:-e2-standard-4}"
+EOF
+      ;;
+    oci)
+      read -rp "name: " NAME; read -rp "compartment_ocid: " COMP; read -rp "vcn_id: " VCN; read -rp "lb_subnet_ids (comma): " LBS; read -rp "worker_subnet_ids (comma): " WSS; read -rp "k8s_version (v1.29.1): " KVER; read -rp "shape (VM.Standard3.Flex): " SH; read -rp "node_count (2): " NC
+      python3 - <<PY
+lbs = [s.strip() for s in "${LBS}".split(",") if s.strip()]
+wss = [s.strip() for s in "${WSS}".split(",") if s.strip()]
+open("providers/oci/k8s-cluster/terraform.auto.tfvars","w").write(f"""name = "{NAME}"
+compartment_ocid = "{COMP}"
+vcn_id = "{VCN}"
+lb_subnet_ids = {lbs}
+worker_subnet_ids = {wss}
+k8s_version = "{KVER or 'v1.29.1'}"
+shape = "{SH or 'VM.Standard3.Flex'}"
+node_count = {int(NC or 2)}
+""")
+PY
+      ;;
+  esac
+  echo "[Wizard] k8s tfvars written. Apply with: bin/mcp --provider $CLOUD --env $ENV --stack k8s-cluster --terragrunt --yes"
+  exit 0
+fi
+
+# Storage stacks
+case "$CLOUD:$STACK" in
+  aws:storage-object)
+    read -rp "bucket name: " NAME; read -rp "region: " REGION
+    cat > "providers/aws/storage-object/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+region = "$REGION"
+versioning = true
+lifecycle_days = 30
+EOF
+    ;;
+  aws:storage-file)
+    read -rp "name: " NAME; read -rp "region: " REGION; read -rp "vpc_id: " VPC; read -rp "subnet_ids (comma): " SUBS
+    python3 - <<PY
+subs = [s.strip() for s in "${SUBS}".split(",") if s.strip()]
+open("providers/aws/storage-file/terraform.auto.tfvars","w").write(f"""name = "{NAME}"
+region = "{REGION}"
+vpc_id = "{VPC}"
+subnet_ids = {subs}
+""")
+PY
+    ;;
+  aws:storage-block)
+    read -rp "name: " NAME; read -rp "region: " REGION; read -rp "availability zone (e.g. us-east-1a): " AZ; read -rp "size_gb: " SIZE; read -rp "type (gp3): " TYPE
+    cat > "providers/aws/storage-block/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+region = "$REGION"
+az = "$AZ"
+size_gb = ${SIZE}
+type = "${TYPE:-gp3}"
+EOF
+    ;;
+  azure:storage-object)
+    read -rp "name: " NAME; read -rp "location: " LOC; read -rp "account_name: " ACC; read -rp "container: " CONT; read -rp "replication (LRS/GRS/ZRS): " REP
+    cat > "providers/azure/storage-object/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+location = "$LOC"
+account_name = "$ACC"
+container = "$CONT"
+replication = "${REP:-LRS}"
+EOF
+    ;;
+  azure:storage-file)
+    read -rp "name: " NAME; read -rp "location: " LOC; read -rp "account_name: " ACC; read -rp "share_name: " SHARE; read -rp "quota_gb (100): " Q
+    cat > "providers/azure/storage-file/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+location = "$LOC"
+account_name = "$ACC"
+share_name = "$SHARE"
+quota_gb = ${Q:-100}
+EOF
+    ;;
+  azure:storage-block)
+    read -rp "name: " NAME; read -rp "location: " LOC; read -rp "resource_group_name: " RG; read -rp "size_gb: " SIZE; read -rp "sku (Premium_LRS): " SKU
+    cat > "providers/azure/storage-block/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+location = "$LOC"
+resource_group_name = "$RG"
+size_gb = ${SIZE}
+sku = "${SKU:-Premium_LRS}"
+EOF
+    ;;
+  gcp:storage-object)
+    read -rp "bucket name: " NAME; read -rp "project: " PROJ; read -rp "location (US): " LOC
+    cat > "providers/gcp/storage-object/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+project = "$PROJ"
+location = "${LOC:-US}"
+versioning = true
+lifecycle_newer_versions = 10
+EOF
+    ;;
+  gcp:storage-file)
+    read -rp "name: " NAME; read -rp "project: " PROJ; read -rp "zone: " ZONE; read -rp "network: " NET; read -rp "reserved_ip_range (10.0.80.0/29): " R
+    cat > "providers/gcp/storage-file/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+project = "$PROJ"
+zone = "$ZONE"
+network = "$NET"
+reserved_ip_range = "${R:-10.0.80.0/29}"
+EOF
+    ;;
+  gcp:storage-block)
+    read -rp "name: " NAME; read -rp "project: " PROJ; read -rp "zone: " ZONE; read -rp "size_gb: " SIZE; read -rp "type (pd-balanced): " TYPE
+    cat > "providers/gcp/storage-block/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+project = "$PROJ"
+zone = "$ZONE"
+size_gb = ${SIZE}
+type = "${TYPE:-pd-balanced}"
+EOF
+    ;;
+  oci:storage-object)
+    read -rp "name: " NAME; read -rp "compartment_ocid: " COMP
+    cat > "providers/oci/storage-object/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+compartment_ocid = "$COMP"
+EOF
+    ;;
+  oci:storage-file)
+    read -rp "name: " NAME; read -rp "compartment_ocid: " COMP; read -rp "availability_domain: " AD; read -rp "subnet_ocid: " SUB
+    cat > "providers/oci/storage-file/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+compartment_ocid = "$COMP"
+availability_domain = "$AD"
+subnet_ocid = "$SUB"
+EOF
+    ;;
+  oci:storage-block)
+    read -rp "name: " NAME; read -rp "compartment_ocid: " COMP; read -rp "availability_domain: " AD; read -rp "size_gb: " SIZE
+    cat > "providers/oci/storage-block/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+compartment_ocid = "$COMP"
+availability_domain = "$AD"
+size_gb = ${SIZE}
+EOF
+    ;;
+esac
+
+# Private / Replication / DB / Queue quick tfvars
+case "$CLOUD:$STACK" in
+  aws:private-endpoints)
+    read -rp "region: " REGION; read -rp "vpc_id: " VPC; read -rp "subnet_ids (comma): " SUBS
+    python3 - <<PY
+subs=[s.strip() for s in "${SUBS}".split(",") if s.strip()]
+open("providers/aws/private-endpoints/terraform.auto.tfvars","w").write(f"region = \"{REGION}\"\nvpc_id = \"{VPC}\"\nsubnet_ids = {subs}\n")
+PY
+    ;;
+  azure:private-endpoints)
+    read -rp "name: " NAME; read -rp "location: " LOC; read -rp "resource_id: " RID; read -rp "subnet_id: " SUB
+    cat > "providers/azure/private-endpoints/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+location = "$LOC"
+resource_id = "$RID"
+subnet_id = "$SUB"
+EOF
+    ;;
+  gcp:private-psc)
+    read -rp "name: " NAME; read -rp "project: " PROJ; read -rp "region: " REGION; read -rp "network: " NET; read -rp "subnetwork: " SUB; read -rp "target_service: " TS
+    cat > "providers/gcp/private-psc/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+project = "$PROJ"
+region = "$REGION"
+network = "$NET"
+subnetwork = "$SUB"
+target_service = "$TS"
+EOF
+    ;;
+  oci:private-service-gateway)
+    read -rp "name: " NAME; read -rp "compartment_ocid: " COMP; read -rp "vcn_id: " VCN
+    cat > "providers/oci/private-service-gateway/terraform.auto.tfvars" <<EOF
+name = "$NAME"
+compartment_ocid = "$COMP"
+vcn_id = "$VCN"
+EOF
+    ;;
+esac

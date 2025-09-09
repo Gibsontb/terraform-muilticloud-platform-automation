@@ -1,0 +1,18 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: bin/kube-login
+# Version: 2.4
+# Date: 2025-08-22
+# ============================================================
+#!/usr/bin/env bash
+set -euo pipefail
+cloud="$1"; shift || true
+case "$cloud" in
+  aws) name="${1:?cluster name}"; region="${2:?region}"; aws eks update-kubeconfig --name "$name" --region "$region" ;;
+  azure) name="${1:?cluster name}"; rg="${2:?resource group}"; az aks get-credentials --name "$name" --resource-group "$rg" --overwrite-existing ;;
+  gcp) name="${1:?cluster name}"; region="${2:?region}"; gcloud container clusters get-credentials "$name" --region "$region" ;;
+  oci) ocid="${1:?cluster OCID}"; oci ce cluster create-kubeconfig --cluster-id "$ocid" --file "$HOME/.kube/config" --region "${OCI_REGION:-us-ashburn-1}" --token-version 2.0.0 --kube-endpoint PUBLIC_ENDPOINT ;;
+  *) echo "Usage: bin/kube-login <aws|azure|gcp|oci> ..."; exit 2;;
+esac
+kubectl cluster-info

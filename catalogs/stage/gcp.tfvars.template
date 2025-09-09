@@ -1,0 +1,9 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: catalogs/stage/gcp.tfvars.template
+# Version: 1.4
+# Date: 2025-08-16
+# ============================================================
+name = "mcp-gcp-stage"
+region = "us-east-1"

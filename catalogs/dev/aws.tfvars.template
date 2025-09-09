@@ -1,0 +1,9 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: catalogs/dev/aws.tfvars.template
+# Version: 7.6
+# Date: 2025-08-26
+# ============================================================
+name = "mcp-aws-dev"
+region = "us-east-1"

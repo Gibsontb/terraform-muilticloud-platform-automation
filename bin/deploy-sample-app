@@ -1,0 +1,13 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: bin/deploy-sample-app
+# Version: 2.0
+# Date: 2025-08-24
+# ============================================================
+#!/usr/bin/env bash
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+helm upgrade --install sample-app "$ROOT/charts/sample-app" --namespace sample --create-namespace
+kubectl -n sample get svc sample-app -o wide

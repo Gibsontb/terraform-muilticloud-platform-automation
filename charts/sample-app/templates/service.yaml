@@ -1,0 +1,19 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: charts/sample-app/templates/service.yaml
+# Version: 3.6
+# Date: 2025-09-04
+# ============================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-app
+  namespace: sample
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app: sample-app
+  ports:
+  - port: {{ .Values.service.port }}
+    targetPort: 80

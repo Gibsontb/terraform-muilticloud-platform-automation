@@ -1,0 +1,17 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: .editorconfig
+# Version: 1.0
+# Date: 2025-09-09
+# ============================================================
+# EditorConfig helps developers define and maintain consistent
+# coding styles between different editors and IDEs
+root = true
+
+[*]
+end_of_line = lf
+insert_final_newline = true
+charset = utf-8
+indent_style = space
+indent_size = 2

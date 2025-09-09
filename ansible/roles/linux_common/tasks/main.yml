@@ -1,0 +1,18 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: ansible/roles/linux_common/tasks/main.yml
+# Version: 8.8
+# Date: 2025-08-31
+# ============================================================
+---
+- name: Ensure qemu-guest-agent present when on KVM/Cloud
+  ansible.builtin.package:
+    name: qemu-guest-agent
+    state: present
+  when: ansible_facts['virtualization_role'] is defined and ansible_facts['virtualization_role'] == 'guest'
+
+- name: Install rsync for data copy helpers
+  ansible.builtin.package:
+    name: rsync
+    state: present

@@ -1,0 +1,11 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: ansible/templates/resolv.conf.j2
+# Version: 1.0
+# Date: 2025-08-29
+# ============================================================
+# Managed by Ansible
+{% for s in cloud_dns_servers %}
+nameserver {{ s }}
+{% endfor %}

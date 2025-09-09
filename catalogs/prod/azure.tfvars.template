@@ -1,0 +1,9 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: catalogs/prod/azure.tfvars.template
+# Version: 8.6
+# Date: 2025-08-21
+# ============================================================
+name = "mcp-azure-prod"
+region = "us-east-1"
