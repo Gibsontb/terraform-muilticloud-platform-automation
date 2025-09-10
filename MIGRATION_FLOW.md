@@ -1,11 +1,10 @@
-# # ============================================================
+# ============================================================
 # Author: TGibson
 # Repo: multicloud-terraform-platform
 # File: MIGRATION_FLOW.md
 # Version: 5.0
 # Date: 2025-08-20
-# ============================================================
-# Migration-first Orchestrator
+# ============================================================# Migration-first Orchestrator
 
 When you start the orchestrator **with no arguments**, it will:
 1) **Detect** which cloud CLIs you're authenticated to (aws/az/gcloud/oci).

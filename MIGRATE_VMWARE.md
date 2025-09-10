@@ -1,10 +1,11 @@
-# # ============================================================
+# ============================================================
 # Author: TGibson
 # Repo: multicloud-terraform-platform
 # File: MIGRATE_VMWARE.md
 # Version: 4.6
 # Date: 2025-08-22
 # ============================================================
+
 # VMware-aware migration
 
 If your source is **VMware**, you can:

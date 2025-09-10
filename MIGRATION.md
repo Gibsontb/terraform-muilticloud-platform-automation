@@ -1,11 +1,10 @@
-# # ============================================================
+# ============================================================
 # Author: TGibson
 # Repo: multicloud-terraform-platform
 # File: MIGRATION.md
 # Version: 4.8
 # Date: 2025-08-21
-# ============================================================
-# Migration Hooks
+# ============================================================# Migration Hooks
 
 CLI helpers are under `scripts/migration/`:
 - `aws-datasync.sh` — skeleton to create and run a DataSync task

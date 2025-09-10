@@ -1,10 +1,11 @@
-# # ============================================================
+# ============================================================
 # Author: TGibson
 # Repo: multicloud-terraform-platform
 # File: NETWORKING.md
 # Version: 5.4
 # Date: 2025-08-18
 # ============================================================
+
 # Networking Baseline (All Providers)
 
 Each landing-zone uses a dedicated networking module to stand up core primitives:
