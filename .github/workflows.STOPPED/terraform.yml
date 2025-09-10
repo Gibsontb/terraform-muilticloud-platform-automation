@@ -1,0 +1,74 @@
+# # ============================================================
+# Author: TGibson
+# Repo: multicloud-terraform-platform
+# File: .github/workflows/terraform.yml
+# Version: 2.6
+# Date: 2025-09-01
+# ============================================================
+name: terraform
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  security-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.x' }
+      - name: Install security tools
+        run: |
+          pip install checkov
+          curl -sSfL https://raw.githubusercontent.com/aquasecurity/tfsec/master/scripts/install_linux.sh | bash -s -- -b /usr/local/bin
+          curl -L -o /usr/local/bin/conftest https://github.com/open-policy-agent/conftest/releases/download/v0.52.0/conftest_linux_amd64
+          chmod +x /usr/local/bin/conftest
+      - name: Security - tfsec
+        run: tfsec .
+      - name: Security - Checkov
+        run: checkov -d .
+      - name: Policy - Conftest (plan.json optional)
+        run: |
+          if ls **/plan.json >/dev/null 2>&1; then conftest test -p policy/terraform **/plan.json; else conftest test -p policy/terraform || true; fi
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive || true
+
+  plan-matrix:
+    needs: security-and-validate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [aws, azure, gcp, oci]
+        env: [dev, stage, prod]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Terraform & Terragrunt
+        run: |
+          sudo curl -L https://github.com/gruntwork-io/terragrunt/releases/download/v0.67.6/terragrunt_linux_amd64 -o /usr/local/bin/terragrunt
+          sudo chmod +x /usr/local/bin/terragrunt
+          terraform -version
+          terragrunt --version
+      - name: Configure OIDC credentials (conditional hints)
+        run: |
+          if [ "${{ matrix.provider }}" = "aws" ] && [ -n "${{ secrets.AWS_ROLE_TO_ASSUME }}" ]; then echo "AWS OIDC configured"; fi
+          if [ "${{ matrix.provider }}" = "azure" ] && [ -n "${{ secrets.AZURE_CLIENT_ID }}" ]; then echo "Azure OIDC configured"; fi
+          if [ "${{ matrix.provider }}" = "gcp" ] && [ -n "${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}" ]; then echo "GCP OIDC configured"; fi
+      - name: Terragrunt plan ${{ matrix.provider }} / ${{ matrix.env }}
+        working-directory: terragrunt/live/${{ matrix.provider }}/${{ matrix.env }}
+        run: |
+          terragrunt run-all init -upgrade -reconfigure --terragrunt-non-interactive || true
+          terragrunt run-all plan --terragrunt-non-interactive -out=plan.out || true
+          # Export machine-readable plan for policies if desired
+          for d in $(find . -name ".terragrunt-cache" -prune -o -name ".terraform" -prune -o -type d -print); do
+            if [ -f "$d/plan.out" ]; then
+              (cd "$d" && terraform show -json plan.out > plan.json || true)
+            fi
+          done
